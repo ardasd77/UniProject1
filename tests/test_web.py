@@ -285,3 +285,10 @@ def test_easter_egg_hint_and_script_on_every_page(client, url):
     assert "↑↑↓↓←→←→BA" in html
     assert "easter.js" in html
     assert client.get("/static/easter.js").status_code == 200
+
+
+def test_favicon(client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'rel="icon"' in html and "icons/favicon.svg" in html
+    for name in ("favicon.ico", "favicon.svg", "apple-touch-icon.png"):
+        assert client.get(f"/static/icons/{name}").status_code == 200
