@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Удалить товар{% endblock %}
+{% block content %}
+<h1>Удалить товар?</h1>
+<p><strong>{{ product.sku }}</strong> — {{ product.name }}</p>
+{% if product.has_lines %}
+<p class="flash flash-error">Товар есть в документах, поэтому удалить его нельзя: пропадёт история движений.
+  Вместо этого <a href="{{ url_for('main.product_edit', product_id=product.id) }}">снимите отметку «Активен»</a>.</p>
+<p><a href="{{ url_for('main.products') }}">Назад к товарам</a></p>
+{% else %}
+<p>Товар ещё не встречается в документах. Удаление нельзя отменить.</p>
+<form method="post" class="actions">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="button-danger">Да, удалить</button>
+  <a href="{{ url_for('main.products') }}">Нет, вернуться</a>
+</form>
+{% endif %}
+{% endblock %}

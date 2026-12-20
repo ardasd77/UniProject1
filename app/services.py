@@ -323,18 +323,39 @@ def list_documents(conn, doc_type=None, status=None):
 
 # --- отчёты -------------------------------------------------------------------
 
-def get_stock(conn, search=None, include_inactive=True):
-    """Текущие остатки по товарам. search — подстрока артикула или названия."""
+STOCK_ACTIVE = {"": "Все товары", "active": "Только активные", "inactive": "Только неактивные"}
+STOCK_BALANCE = {"": "Любой остаток", "positive": "Больше 0", "zero": "Нулевой"}
+
+
+def _like_pattern(search):
+    """Шаблон LIKE для поиска подстроки: экранирует %, _ и \\."""
+    return "%" + search.strip().replace("\\", "\\\\").replace("%", "\\%") \
+        .replace("_", "\\_") + "%"
+
+
+def get_stock(conn, search=None, include_inactive=True, active=None, balance=None):
+    """Текущие остатки по товарам.
+
+    search — подстрока артикула или названия (без учёта регистра);
+    active — "active" / "inactive" / None (все);
+    balance — "positive" / "zero" / None (любой).
+    """
     sql = ("SELECT p.id AS product_id, p.sku, p.name, p.unit, p.is_active, s.quantity "
            "FROM products p JOIN stock_balances s ON s.product_id = p.id WHERE 1 = 1")
     params = []
-    if search:
-        sql += " AND (p.sku LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\')"
-        pattern = "%" + search.strip().replace("\\", "\\\\").replace("%", "\\%") \
-            .replace("_", "\\_") + "%"
+    if search and search.strip():
+        sql += (" AND (lower_ru(p.sku) LIKE lower_ru(?) ESCAPE '\\'"
+                " OR lower_ru(p.name) LIKE lower_ru(?) ESCAPE '\\')")
+        pattern = _like_pattern(search)
         params += [pattern, pattern]
-    if not include_inactive:
+    if not include_inactive or active == "active":
         sql += " AND p.is_active = 1"
+    elif active == "inactive":
+        sql += " AND p.is_active = 0"
+    if balance == "positive":
+        sql += " AND s.quantity > 0"
+    elif balance == "zero":
+        sql += " AND s.quantity = 0"
     sql += " ORDER BY p.sku"
     return [dict(r) for r in conn.execute(sql, params)]
 
@@ -412,3 +433,96 @@ def get_change_log(conn, entity=None, entity_id=None, limit=200):
         item["details"] = json.loads(item["details"]) if item["details"] else None
         result.append(item)
     return result
+
+
+# --- товары -------------------------------------------------------------------
+
+SKU_MAX, NAME_MAX = 32, 200
+
+
+def _validate_product(conn, sku, name, product_id=None):
+    sku = (sku or "").strip()
+    name = (name or "").strip()
+    errors = {}
+    if not sku:
+        errors["sku"] = "Укажите артикул"
+    elif len(sku) > SKU_MAX:
+        errors["sku"] = f"Артикул — не длиннее {SKU_MAX} символов"
+    elif conn.execute("SELECT 1 FROM products WHERE sku = ? AND id IS NOT ?",
+                      (sku, product_id)).fetchone():
+        errors["sku"] = f"Товар с артикулом {sku} уже есть"
+    if not name:
+        errors["name"] = "Укажите название"
+    elif len(name) > NAME_MAX:
+        errors["name"] = f"Название — не длиннее {NAME_MAX} символов"
+    if errors:
+        field, message = next(iter(errors.items()))
+        err = WarehouseError(message, field=field)
+        err.errors = errors
+        raise err
+    return sku, name
+
+
+def get_product(conn, product_id):
+    row = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    if row is None:
+        raise WarehouseError("Товар не найден")
+    product = dict(row)
+    product["has_lines"] = conn.execute(
+        "SELECT 1 FROM document_lines WHERE product_id = ? LIMIT 1", (product_id,)
+    ).fetchone() is not None
+    return product
+
+
+def list_products(conn, search=None, active=None):
+    """Товары с текущим остатком. Поиск по артикулу или названию без учёта регистра."""
+    return get_stock(conn, search=search, active=active)
+
+
+def create_product(conn, sku, name, is_active=True):
+    """Создаёт товар (единица — шт). Возвращает id."""
+    with transaction(conn):
+        sku, name = _validate_product(conn, sku, name)
+        pid = conn.execute(
+            "INSERT INTO products (sku, name, is_active, created_at) VALUES (?, ?, ?, ?)",
+            (sku, name, 1 if is_active else 0, now_utc()),
+        ).lastrowid
+        log_change(conn, "product", pid, "create",
+                   {"sku": sku, "name": name, "is_active": bool(is_active)})
+    return pid
+
+
+def update_product(conn, product_id, sku, name, is_active):
+    """Меняет артикул, название и активность. В журнал пишутся только изменения."""
+    with transaction(conn):
+        old = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+        if old is None:
+            raise WarehouseError("Товар не найден")
+        sku, name = _validate_product(conn, sku, name, product_id)
+        new = {"sku": sku, "name": name, "is_active": 1 if is_active else 0}
+        changes = {k: [old[k], v] for k, v in new.items() if old[k] != v}
+        if changes:
+            conn.execute("UPDATE products SET sku = ?, name = ?, is_active = ? WHERE id = ?",
+                         (sku, name, new["is_active"], product_id))
+            log_change(conn, "product", product_id, "update", changes)
+
+
+def delete_product(conn, product_id):
+    """Удаляет товар, который ещё не встречается в документах.
+
+    Товар с движениями удалить нельзя (иначе потеряется история) —
+    его можно сделать неактивным.
+    """
+    with transaction(conn):
+        product = conn.execute("SELECT * FROM products WHERE id = ?",
+                               (product_id,)).fetchone()
+        if product is None:
+            raise WarehouseError("Товар не найден")
+        if conn.execute("SELECT 1 FROM document_lines WHERE product_id = ? LIMIT 1",
+                        (product_id,)).fetchone():
+            raise WarehouseError(
+                f"Товар {product['sku']} есть в документах, удалить его нельзя. "
+                "Снимите отметку «Активен», чтобы скрыть его из новых документов.")
+        conn.execute("DELETE FROM products WHERE id = ?", (product_id,))
+        log_change(conn, "product", product_id, "delete",
+                   {"sku": product["sku"], "name": product["name"]})

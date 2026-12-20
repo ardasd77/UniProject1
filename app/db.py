@@ -8,9 +8,16 @@ from flask import current_app, g
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
 
+def _lower(value):
+    return value.lower() if isinstance(value, str) else value
+
+
 def connect(path):
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
+    # Встроенные lower()/LIKE в SQLite не знают кириллицу: «Болт» и «болт»
+    # для них разные. Поиск товаров сравнивает строки через Python str.lower().
+    conn.create_function("lower_ru", 1, _lower, deterministic=True)
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 

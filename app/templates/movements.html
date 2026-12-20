@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error, invalid %}
+{% block title %}Движения товара{% endblock %}
+{% block content %}
+<h1>Движения товара{% if product %}: {{ product.sku }} — {{ product.name }}{% endif %}</h1>
+<p class="hint">Учитываются только проведённые документы. Границы периода включительно, даты в формате ГГГГ-ММ-ДД.</p>
+
+{% if errors.get('form') %}<p class="flash flash-error" role="alert">{{ errors.form }}</p>{% endif %}
+
+{% if products %}
+<form class="filters" method="get" novalidate>
+  <div class="field">
+    <label for="product_id">Товар <span class="req">*</span></label>
+    <select id="product_id" name="product_id" {{ invalid(errors, 'product_id') }}>
+      <option value="">— выберите товар —</option>
+      {% for p in products %}
+      <option value="{{ p.id }}" {% if f.product_id == p.id|string %}selected{% endif %}>
+        {{ p.sku }} — {{ p.name }}{% if not p.is_active %} (неактивен){% endif %}</option>
+      {% endfor %}
+    </select>
+    {{ field_error(errors, 'product_id') }}
+  </div>
+  <div class="field">
+    <label for="date_from">С <span class="req">*</span></label>
+    <input type="date" id="date_from" name="date_from" value="{{ f.date_from }}" {{ invalid(errors, 'date_from') }}>
+    {{ field_error(errors, 'date_from') }}
+  </div>
+  <div class="field">
+    <label for="date_to">По <span class="req">*</span></label>
+    <input type="date" id="date_to" name="date_to" value="{{ f.date_to }}" {{ invalid(errors, 'date_to') }}>
+    {{ field_error(errors, 'date_to') }}
+  </div>
+  <button type="submit">Показать</button>
+</form>
+{% else %}
+<p class="empty">Товаров пока нет. <a href="{{ url_for('main.product_new') }}">Добавьте товар</a>.</p>
+{% endif %}
+
+{% if card %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Дата</th><th>Документ</th><th>Тип</th><th class="num">Приход, шт</th>
+    <th class="num">Расход, шт</th><th class="num">Остаток, шт</th></tr></thead>
+  <tbody>
+    <tr class="subtotal"><td colspan="5">Остаток на начало {{ card.date_from }}</td><td class="num">{{ card.opening }}</td></tr>
+    {% for r in card.rows %}
+    <tr>
+      <td>{{ r.doc_date }}</td>
+      <td><a href="{{ url_for('main.document_view', doc_id=r.document_id) }}">{{ r.number }}</a></td>
+      <td>{{ DOC_TYPES[r.doc_type] }}</td>
+      <td class="num">{{ r.qty_in or '' }}</td>
+      <td class="num">{{ r.qty_out or '' }}</td>
+      <td class="num">{{ r.balance }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty">За период движений не было.</td></tr>
+    {% endfor %}
+  </tbody>
+  <tfoot><tr><td colspan="3">Итого за период / остаток на конец {{ card.date_to }}</td>
+    <td class="num">{{ card.total_in }}</td><td class="num">{{ card.total_out }}</td>
+    <td class="num">{{ card.closing }}</td></tr></tfoot>
+</table>
+</div>
+{% elif products and not f.product_id %}
+<p class="empty">Выберите товар и период, чтобы увидеть приходы, расходы и остаток.</p>
+{% endif %}
+{% endblock %}

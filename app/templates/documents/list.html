@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Документы{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Документы</h1>
+  <span>
+    <a class="button" href="{{ url_for('main.document_new', type='in') }}">+ Приход</a>
+    <a class="button" href="{{ url_for('main.document_new', type='out') }}">+ Расход</a>
+  </span>
+</div>
+
+<form class="filters" method="get">
+  <label>Тип
+    <select name="type">
+      <option value="">Все</option>
+      {% for key, label in DOC_TYPES.items() %}
+      <option value="{{ key }}" {% if key == doc_type %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Статус
+    <select name="status">
+      <option value="">Все</option>
+      {% for key, label in STATUSES.items() %}
+      <option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Показать</button>
+  {% if doc_type or status %}<a href="{{ url_for('main.documents') }}">Сбросить</a>{% endif %}
+</form>
+
+{% if rows %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Номер</th><th>Дата</th><th>Тип</th><th>Статус</th>
+    <th class="num">Всего, шт</th><th>Комментарий</th></tr></thead>
+  <tbody>
+  {% for d in rows %}
+    <tr>
+      <td><a href="{{ url_for('main.document_view', doc_id=d.id) }}">{{ d.number }}</a></td>
+      <td>{{ d.doc_date }}</td>
+      <td>{{ DOC_TYPES[d.doc_type] }}</td>
+      <td>{{ status_badge(d.status) }}</td>
+      <td class="num">{{ d.total_quantity }}</td>
+      <td>{{ d.comment or '' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif doc_type or status %}
+<p class="empty">Документов с такими условиями нет. <a href="{{ url_for('main.documents') }}">Показать все</a>.</p>
+{% else %}
+<p class="empty">Документов пока нет. Начальные остатки оформляются приходом:
+  <a href="{{ url_for('main.document_new', type='in') }}">создать приход</a>.</p>
+{% endif %}
+{% endblock %}
