@@ -174,3 +174,26 @@ def test_movements_page_has_chart(client, db):
     assert 'data-balance="7"' in html
     html = client.get(f"/movements?product_id={a}&date_from=2020-01-01").get_data(as_text=True)
     assert "График строится за период до 366 дней" in html
+
+
+# --- 5. печатная форма --------------------------------------------------------
+
+def test_print_form(client, db):
+    a = add_product(db, "A-1", "Болт")
+    b = add_product(db, "B-2", "Гайка")
+    doc_id = doc(db, "in", (a, 7), (b, 3))
+    html = client.get(f"/documents/{doc_id}/print").get_data(as_text=True)
+    assert "Приходная накладная № П-0001" in html
+    assert "Болт" in html and "Гайка" in html and ">10<" in html  # итого 7 + 3
+    assert "window.print()" in html and "ЧЕРНОВИК" not in html
+    assert "Принял (кладовщик)" in html
+    assert f"/documents/{doc_id}/print" in client.get(f"/documents/{doc_id}").get_data(as_text=True)
+
+
+def test_print_form_marks_draft_and_cancelled(client, db):
+    a = add_product(db, "A-1", "Болт")
+    draft = doc(db, "in", (a, 1), post=False)
+    assert "ЧЕРНОВИК" in client.get(f"/documents/{draft}/print").get_data(as_text=True)
+    services.cancel_document(db, draft)
+    assert "ОТМЕНЁН" in client.get(f"/documents/{draft}/print").get_data(as_text=True)
+    assert client.get("/documents/999/print").status_code == 404

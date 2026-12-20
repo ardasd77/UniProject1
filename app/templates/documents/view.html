@@ -29,6 +29,7 @@
 </div>
 
 <div class="actions">
+  <a class="button" href="{{ url_for('main.document_print', doc_id=doc.id) }}" target="_blank">Печатная форма</a>
   {% if doc.status == 'draft' %}
     <a class="button" href="{{ url_for('main.document_edit', doc_id=doc.id) }}">Изменить</a>
     <form method="post" action="{{ url_for('main.document_post', doc_id=doc.id) }}">

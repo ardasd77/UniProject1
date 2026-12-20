@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} {{ doc.number }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='print.css') }}">
+</head>
+<body>
+  <nav class="no-print">
+    <button type="button" onclick="window.print()">Печать / сохранить в PDF</button>
+    <a href="{{ url_for('main.document_view', doc_id=doc.id) }}">← Вернуться к документу</a>
+  </nav>
+
+  <main class="sheet">
+    {% if doc.status != 'posted' %}
+    <p class="stamp">{{ 'ЧЕРНОВИК — не проведён' if doc.status == 'draft' else 'ОТМЕНЁН' }}</p>
+    {% endif %}
+
+    <h1>{{ title }} № {{ doc.number }}</h1>
+    <p class="date">от {{ doc_date }}</p>
+
+    <dl class="meta">
+      <dt>Статус</dt><dd>{{ STATUSES[doc.status] }}{% if doc.cancelled_at %} {{ doc.cancelled_at|msk }}{% elif doc.posted_at %} {{ doc.posted_at|msk }}{% endif %}</dd>
+      {% if doc.comment %}<dt>Комментарий</dt><dd>{{ doc.comment }}</dd>{% endif %}
+    </dl>
+
+    <table>
+      <thead><tr><th class="num">№</th><th>Артикул</th><th>Наименование</th><th>Ед.</th><th class="num">Количество</th></tr></thead>
+      <tbody>
+      {% for l in doc.lines %}
+        <tr><td class="num">{{ loop.index }}</td><td>{{ l.sku }}</td><td>{{ l.name }}</td>
+          <td>{{ l.unit }}</td><td class="num">{{ l.quantity }}</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><td colspan="4">Итого: позиций {{ doc.lines|length }}</td>
+        <td class="num">{{ doc.lines|sum(attribute='quantity') }}</td></tr></tfoot>
+    </table>
+
+    <div class="signatures">
+      <p>{{ 'Сдал (поставщик)' if doc.doc_type == 'in' else 'Отпустил (кладовщик)' }}
+        <span class="line"></span><span class="caption">подпись / ФИО</span></p>
+      <p>{{ 'Принял (кладовщик)' if doc.doc_type == 'in' else 'Получил' }}
+        <span class="line"></span><span class="caption">подпись / ФИО</span></p>
+    </div>
+
+    <p class="footer">Сформировано {{ printed_at|msk }}. Учебный проект, данные вымышленные.</p>
+  </main>
+</body>
+</html>
