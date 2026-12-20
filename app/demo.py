@@ -37,6 +37,9 @@ PRODUCTS = [
     ("DEMO-015", "Фонарь налобный"),
 ]
 
+# Минимальный остаток (порог «мало»): у DEMO-010, DEMO-014, DEMO-015 остаток ниже него
+MIN_STOCK = {"DEMO-010": 15, "DEMO-014": 8, "DEMO-012": 5, "DEMO-015": 2}
+
 # (номер, тип, дней назад, [(артикул, количество), ...])
 DOCUMENTS = [
     ("ДЕМО-П-01", "in", 14, [("DEMO-001", 50), ("DEMO-002", 40), ("DEMO-003", 100),
@@ -73,10 +76,12 @@ def load_demo(conn):
         for sku, name in PRODUCTS:
             row = conn.execute("SELECT id FROM products WHERE sku = ?", (sku,)).fetchone()
             if row is None:
-                pid = conn.execute("INSERT INTO products (sku, name) VALUES (?, ?)",
-                                   (sku, name)).lastrowid
+                min_stock = MIN_STOCK.get(sku, 0)
+                pid = conn.execute(
+                    "INSERT INTO products (sku, name, min_stock) VALUES (?, ?, ?)",
+                    (sku, name, min_stock)).lastrowid
                 log_change(conn, "product", pid, "create",
-                           {"sku": sku, "name": name, "demo": True})
+                           {"sku": sku, "name": name, "min_stock": min_stock, "demo": True})
                 added_products += 1
             else:
                 pid = row["id"]

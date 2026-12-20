@@ -324,7 +324,11 @@ def list_documents(conn, doc_type=None, status=None):
 # --- отчёты -------------------------------------------------------------------
 
 STOCK_ACTIVE = {"": "Все товары", "active": "Только активные", "inactive": "Только неактивные"}
-STOCK_BALANCE = {"": "Любой остаток", "positive": "Больше 0", "zero": "Нулевой"}
+STOCK_BALANCE = {"": "Любой остаток", "positive": "Больше 0", "zero": "Нулевой",
+                 "low": "Заканчивается (ниже минимума)"}
+
+# Товар «заканчивается», если для него задан минимум и остаток ниже него.
+LOW_STOCK_SQL = "(p.min_stock > 0 AND s.quantity < p.min_stock)"
 
 
 def _like_pattern(search):
@@ -338,9 +342,11 @@ def get_stock(conn, search=None, include_inactive=True, active=None, balance=Non
 
     search — подстрока артикула или названия (без учёта регистра);
     active — "active" / "inactive" / None (все);
-    balance — "positive" / "zero" / None (любой).
+    balance — "positive" / "zero" / "low" (ниже минимума) / None (любой).
+    У каждой строки есть min_stock и признак low.
     """
-    sql = ("SELECT p.id AS product_id, p.sku, p.name, p.unit, p.is_active, s.quantity "
+    sql = ("SELECT p.id AS product_id, p.sku, p.name, p.unit, p.is_active, p.min_stock, "
+           f"s.quantity, {LOW_STOCK_SQL} AS low "
            "FROM products p JOIN stock_balances s ON s.product_id = p.id WHERE 1 = 1")
     params = []
     if search and search.strip():
@@ -356,6 +362,8 @@ def get_stock(conn, search=None, include_inactive=True, active=None, balance=Non
         sql += " AND s.quantity > 0"
     elif balance == "zero":
         sql += " AND s.quantity = 0"
+    elif balance == "low":
+        sql += f" AND {LOW_STOCK_SQL}"
     sql += " ORDER BY p.sku"
     return [dict(r) for r in conn.execute(sql, params)]
 
@@ -443,6 +451,7 @@ def get_summary(conn, recent=5):
     products / active_products — товаров всего и активных;
     drafts — черновики, ждущие проведения (сначала старые);
     out_of_stock — активные товары с нулевым остатком;
+    low_stock — активные товары, у которых остаток ниже минимума (но не 0);
     recent_documents — последние созданные документы.
     """
     products = conn.execute(
@@ -457,25 +466,44 @@ def get_summary(conn, recent=5):
         "SELECT p.id AS product_id, p.sku, p.name FROM products p "
         "JOIN stock_balances s ON s.product_id = p.id "
         "WHERE p.is_active = 1 AND s.quantity = 0 ORDER BY p.sku")]
+    low_stock = [dict(r) for r in conn.execute(
+        "SELECT p.id AS product_id, p.sku, p.name, p.min_stock, s.quantity FROM products p "
+        "JOIN stock_balances s ON s.product_id = p.id "
+        f"WHERE p.is_active = 1 AND s.quantity > 0 AND {LOW_STOCK_SQL} ORDER BY p.sku")]
     recent_documents = [dict(r) for r in conn.execute(
         "SELECT d.id, d.number, d.doc_type, d.doc_date, d.status, "
         "(SELECT COALESCE(SUM(quantity), 0) FROM document_lines "
         " WHERE document_id = d.id) AS total_quantity "
         "FROM documents d ORDER BY d.created_at DESC, d.id DESC LIMIT ?", (recent,))]
     return {"products": products["total"], "active_products": products["active"],
-            "drafts": drafts, "out_of_stock": out_of_stock,
+            "drafts": drafts, "out_of_stock": out_of_stock, "low_stock": low_stock,
             "recent_documents": recent_documents}
 
 
 # --- товары -------------------------------------------------------------------
 
-SKU_MAX, NAME_MAX = 32, 200
+SKU_MAX, NAME_MAX, MIN_STOCK_MAX = 32, 200, 1_000_000
 
 
-def _validate_product(conn, sku, name, product_id=None):
+def _parse_min_stock(raw):
+    """Минимальный остаток: целое от 0. Пустое поле = 0 (не следить)."""
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return 0, None
+    if isinstance(raw, str):
+        raw = raw.strip()
+        raw = int(raw) if raw.isdigit() else None
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+        return None, "Минимальный остаток — целое число от 0"
+    if raw > MIN_STOCK_MAX:
+        return None, f"Минимальный остаток — не больше {MIN_STOCK_MAX}"
+    return raw, None
+
+
+def _validate_product(conn, sku, name, product_id=None, min_stock=0):
     sku = (sku or "").strip()
     name = (name or "").strip()
     errors = {}
+    min_stock, min_error = _parse_min_stock(min_stock)
     if not sku:
         errors["sku"] = "Укажите артикул"
     elif len(sku) > SKU_MAX:
@@ -487,12 +515,14 @@ def _validate_product(conn, sku, name, product_id=None):
         errors["name"] = "Укажите название"
     elif len(name) > NAME_MAX:
         errors["name"] = f"Название — не длиннее {NAME_MAX} символов"
+    if min_error:
+        errors["min_stock"] = min_error
     if errors:
         field, message = next(iter(errors.items()))
         err = WarehouseError(message, field=field)
         err.errors = errors
         raise err
-    return sku, name
+    return sku, name, min_stock
 
 
 def get_product(conn, product_id):
@@ -511,31 +541,39 @@ def list_products(conn, search=None, active=None):
     return get_stock(conn, search=search, active=active)
 
 
-def create_product(conn, sku, name, is_active=True):
-    """Создаёт товар (единица — шт). Возвращает id."""
+def create_product(conn, sku, name, is_active=True, min_stock=0):
+    """Создаёт товар (единица — шт). min_stock — порог «мало», 0 = не следить.
+    Возвращает id."""
     with transaction(conn):
-        sku, name = _validate_product(conn, sku, name)
+        sku, name, min_stock = _validate_product(conn, sku, name, min_stock=min_stock)
         pid = conn.execute(
-            "INSERT INTO products (sku, name, is_active, created_at) VALUES (?, ?, ?, ?)",
-            (sku, name, 1 if is_active else 0, now_utc()),
+            "INSERT INTO products (sku, name, is_active, min_stock, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (sku, name, 1 if is_active else 0, min_stock, now_utc()),
         ).lastrowid
         log_change(conn, "product", pid, "create",
-                   {"sku": sku, "name": name, "is_active": bool(is_active)})
+                   {"sku": sku, "name": name, "is_active": bool(is_active),
+                    "min_stock": min_stock})
     return pid
 
 
-def update_product(conn, product_id, sku, name, is_active):
-    """Меняет артикул, название и активность. В журнал пишутся только изменения."""
+def update_product(conn, product_id, sku, name, is_active, min_stock=None):
+    """Меняет артикул, название, активность и минимальный остаток
+    (min_stock=None — оставить прежний). В журнал пишутся только изменения."""
     with transaction(conn):
         old = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
         if old is None:
             raise WarehouseError("Товар не найден")
-        sku, name = _validate_product(conn, sku, name, product_id)
-        new = {"sku": sku, "name": name, "is_active": 1 if is_active else 0}
+        if min_stock is None:
+            min_stock = old["min_stock"]
+        sku, name, min_stock = _validate_product(conn, sku, name, product_id, min_stock)
+        new = {"sku": sku, "name": name, "is_active": 1 if is_active else 0,
+               "min_stock": min_stock}
         changes = {k: [old[k], v] for k, v in new.items() if old[k] != v}
         if changes:
-            conn.execute("UPDATE products SET sku = ?, name = ?, is_active = ? WHERE id = ?",
-                         (sku, name, new["is_active"], product_id))
+            conn.execute("UPDATE products SET sku = ?, name = ?, is_active = ?, "
+                         "min_stock = ? WHERE id = ?",
+                         (sku, name, new["is_active"], min_stock, product_id))
             log_change(conn, "product", product_id, "update", changes)
 
 

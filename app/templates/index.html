@@ -16,6 +16,10 @@
     <strong>{{ summary.out_of_stock|length }}</strong>
     <span>активных товаров закончилось</span>
   </a>
+  <a class="card" href="{{ url_for('main.stock', active='active', balance='low') }}">
+    <strong>{{ summary.low_stock|length }}</strong>
+    <span>заканчиваются (остаток ниже минимума)</span>
+  </a>
 </div>
 
 <p class="actions">
@@ -55,6 +59,18 @@
   <p class="empty">Нет активных товаров с нулевым остатком.</p>
   {% endif %}
 </section>
+
+{% if summary.low_stock %}
+<section>
+  <h2>Заканчиваются</h2>
+  <ul class="summary-list">
+    {% for p in summary.low_stock %}
+    <li><a href="{{ url_for('main.movements', product_id=p.product_id) }}">{{ p.sku }}</a> — {{ p.name }}:
+      осталось {{ p.quantity }} при минимуме {{ p.min_stock }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <section>
   <h2>Последние документы</h2>
