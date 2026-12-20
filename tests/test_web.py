@@ -277,3 +277,11 @@ def test_demo_cli(app):
     runner = app.test_cli_runner()
     assert "товаров 15, документов 16" in runner.invoke(args=["load-demo"]).output
     assert "уже загружены" in runner.invoke(args=["load-demo"]).output
+
+
+@pytest.mark.parametrize("url", ["/", "/products", "/documents", "/stock"])
+def test_easter_egg_hint_and_script_on_every_page(client, url):
+    html = client.get(url).get_data(as_text=True)
+    assert "↑↑↓↓←→←→BA" in html
+    assert "easter.js" in html
+    assert client.get("/static/easter.js").status_code == 200
