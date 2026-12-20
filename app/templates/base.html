@@ -38,8 +38,10 @@
   <footer class="site-footer">
     <p>Учебный проект по ТЗ №22. Все данные вымышленные.</p>
     <p>Иллюстрации — 3D-рендеры, созданные для проекта. Шрифт Onest (SIL OFL 1.1).</p>
+    <p class="egg-hint"><span aria-hidden="true">↑↑↓↓←→←→BA</span><span class="visually-hidden">Стрелки вверх, вверх, вниз, вниз, влево, вправо, влево, вправо, затем B и A</span> — для проверяющих</p>
   </footer>
   </div>
+  <script src="{{ url_for('static', filename='easter.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
