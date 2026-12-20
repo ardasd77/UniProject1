@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}{{ DOC_TYPES[doc.doc_type] }} {{ doc.number }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ DOC_TYPES[doc.doc_type] }} {{ doc.number }} {{ status_badge(doc.status) }}</h1>
+  <a href="{{ url_for('main.documents') }}">← Все документы</a>
+</div>
+
+<dl class="meta">
+  <dt>Дата</dt><dd>{{ doc.doc_date }}</dd>
+  <dt>Создан</dt><dd>{{ doc.created_at|msk }}</dd>
+  {% if doc.posted_at %}<dt>Проведён</dt><dd>{{ doc.posted_at|msk }}</dd>{% endif %}
+  {% if doc.cancelled_at %}<dt>Отменён</dt><dd>{{ doc.cancelled_at|msk }}</dd>{% endif %}
+  <dt>Комментарий</dt><dd>{{ doc.comment or '—' }}</dd>
+</dl>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>№</th><th>Артикул</th><th>Товар</th><th class="num">Количество, шт</th></tr></thead>
+  <tbody>
+  {% for l in doc.lines %}
+    <tr><td class="num">{{ loop.index }}</td><td>{{ l.sku }}</td><td>{{ l.name }}</td>
+      <td class="num">{{ l.quantity }}</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td colspan="3">Итого</td><td class="num">{{ doc.lines|sum(attribute='quantity') }}</td></tr></tfoot>
+</table>
+</div>
+
+<div class="actions">
+  {% if doc.status == 'draft' %}
+    <a class="button" href="{{ url_for('main.document_edit', doc_id=doc.id) }}">Изменить</a>
+    <form method="post" action="{{ url_for('main.document_post', doc_id=doc.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="button-primary">Провести</button>
+    </form>
+  {% endif %}
+  {% if doc.status != 'cancelled' %}
+    <form method="post" action="{{ url_for('main.document_cancel', doc_id=doc.id) }}"
+          onsubmit='return confirm({{ ("Отменить документ " ~ doc.number ~ "? Отменённый документ нельзя изменить или провести снова.")|tojson }});'>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="button-danger">Отменить документ</button>
+    </form>
+  {% else %}
+    <p class="hint">Отменённый документ не редактируется и не проводится повторно.</p>
+  {% endif %}
+</div>
+
+<h2>Журнал изменений</h2>
+{% set action_names = {'create': 'Создан', 'update': 'Изменён', 'post': 'Проведён', 'cancel': 'Отменён'} %}
+{% if log %}
+<table class="log">
+  <thead><tr><th>Когда</th><th>Действие</th></tr></thead>
+  <tbody>
+  {% for e in log %}
+    <tr><td>{{ e.changed_at|msk }}</td><td>{{ action_names.get(e.action, e.action) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">Записей нет.</p>
+{% endif %}
+{% endblock %}

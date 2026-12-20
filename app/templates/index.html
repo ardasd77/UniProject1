@@ -1,9 +1,26 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Учёт складских запасов</h1>
-<ul>
-  {% for key, label in screens.items() %}
-  <li><a href="{{ url_for('main.placeholder', screen=key) }}">{{ label }}</a></li>
-  {% endfor %}
-</ul>
+<div class="cards">
+  <a class="card" href="{{ url_for('main.products') }}">
+    <strong>Товары</strong><span>{{ counts.products }} в справочнике</span>
+  </a>
+  <a class="card" href="{{ url_for('main.documents', status='draft') }}">
+    <strong>Документы</strong><span>черновиков: {{ counts.drafts }}</span>
+  </a>
+  <a class="card" href="{{ url_for('main.stock', active='active', balance='zero') }}">
+    <strong>Остатки</strong><span>активных с нулевым остатком: {{ counts.zero }}</span>
+  </a>
+  <a class="card" href="{{ url_for('main.movements') }}">
+    <strong>Движения товара</strong><span>карточка за период</span>
+  </a>
+</div>
+<p class="actions">
+  <a class="button" href="{{ url_for('main.document_new', type='in') }}">+ Приход</a>
+  <a class="button" href="{{ url_for('main.document_new', type='out') }}">+ Расход</a>
+</p>
+{% if not counts.products %}
+<p class="empty">Справочник пуст. Добавьте первый товар или загрузите учебные данные командой
+  <code>flask --app app load-demo</code>.</p>
+{% endif %}
 {% endblock %}
