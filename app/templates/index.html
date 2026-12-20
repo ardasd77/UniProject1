@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Учёт складских запасов</h1>
+<ul>
+  {% for key, label in screens.items() %}
+  <li><a href="{{ url_for('main.placeholder', screen=key) }}">{{ label }}</a></li>
+  {% endfor %}
+</ul>
+{% endblock %}

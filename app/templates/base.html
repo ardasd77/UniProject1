@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Склад{% endblock %} · Учёт запасов</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <a class="brand" href="{{ url_for('main.index') }}">Склад</a>
+    <nav>
+      <a href="{{ url_for('main.placeholder', screen='products') }}">Товары</a>
+      <a href="{{ url_for('main.placeholder', screen='documents') }}">Документы</a>
+      <a href="{{ url_for('main.placeholder', screen='stock') }}">Остатки</a>
+      <a href="{{ url_for('main.placeholder', screen='movements') }}">Движения</a>
+    </nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>Учебный проект. Все данные вымышленные.</footer>
+</body>
+</html>
