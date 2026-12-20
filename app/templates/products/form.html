@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error, invalid %}
+{% block title %}{{ 'Изменить товар' if product else 'Новый товар' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Товар ' ~ product.sku if product else 'Новый товар' }}</h1>
+{% if errors.get('form') %}<p class="flash flash-error" role="alert">{{ errors.form }}</p>{% endif %}
+<form method="post" class="form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p class="hint">Поля со звёздочкой <span class="req">*</span> обязательны.</p>
+  <div class="field">
+    <label for="sku">Артикул <span class="req">*</span></label>
+    <input id="sku" name="sku" value="{{ form.sku }}" maxlength="32" required {{ invalid(errors, 'sku') }}>
+    {{ field_error(errors, 'sku') }}
+  </div>
+  <div class="field">
+    <label for="name">Название <span class="req">*</span></label>
+    <input id="name" name="name" value="{{ form.name }}" maxlength="200" required {{ invalid(errors, 'name') }}>
+    {{ field_error(errors, 'name') }}
+  </div>
+  <div class="field">
+    <span class="label">Единица измерения</span>
+    <span>шт (штуки) — единственная по ТЗ</span>
+  </div>
+  <div class="field">
+    <label><input type="checkbox" name="is_active" value="1" {% if form.is_active %}checked{% endif %}>
+      Активен</label>
+    <p class="hint">Неактивный товар нельзя выбрать в новом документе, но его история и остаток сохраняются.</p>
+  </div>
+  <p class="actions">
+    <button type="submit">Сохранить</button>
+    <a href="{{ url_for('main.products') }}">Отмена</a>
+  </p>
+</form>
+{% endblock %}

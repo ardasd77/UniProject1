@@ -2,5 +2,6 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
-<p class="empty">Раздел ещё не реализован.</p>
+<p>{{ message }}</p>
+<p><a href="{{ url_for('main.index') }}">На главную</a></p>
 {% endblock %}

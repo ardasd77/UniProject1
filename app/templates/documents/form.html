@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error, invalid %}
+{% set kind = DOC_TYPES[doc_type] %}
+{% block title %}{{ ('Черновик ' ~ doc.number) if doc else (kind ~ ': новый документ') }}{% endblock %}
+{% block content %}
+<h1>{% if doc %}{{ kind }} {{ doc.number }} — правка черновика{% else %}{{ kind }}: новый документ{% endif %}</h1>
+
+{% set shown = ['comment', 'lines'] %}
+{% for key, message in errors.items() %}
+  {% if key not in shown and not key.startswith('lines-') %}
+  <p class="flash flash-error" role="alert">{{ message }}</p>
+  {% endif %}
+{% endfor %}
+
+{% if not products %}
+<p class="empty">Нет активных товаров. Сначала <a href="{{ url_for('main.product_new') }}">добавьте товар</a>.</p>
+{% else %}
+<form method="post" class="form" novalidate
+      action="{{ url_for('main.document_edit', doc_id=doc.id) if doc else url_for('main.document_new') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if not doc %}<input type="hidden" name="type" value="{{ doc_type }}">{% endif %}
+  <p class="hint">Дата документа — сегодня ({{ doc.doc_date if doc else today }}); при проведении
+    ставится дата проведения. Количество — целое число штук больше 0. Пустые строки не сохраняются.</p>
+
+  <div class="table-wrap">
+  <table class="lines" id="lines">
+    <thead><tr><th>№</th><th>Товар <span class="req">*</span></th><th>Количество, шт <span class="req">*</span></th><th></th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      {% set n = loop.index %}
+      <tr>
+        <td class="num">{{ n }}</td>
+        <td>
+          <select name="product_id" aria-label="Товар, строка {{ n }}" {{ invalid(errors, 'lines-' ~ n ~ '-product_id') }}>
+            <option value="">— выберите товар —</option>
+            {% for p in products %}
+            <option value="{{ p.id }}" {% if row.product_id == p.id|string %}selected{% endif %}>{{ p.sku }} — {{ p.name }}</option>
+            {% endfor %}
+          </select>
+          {{ field_error(errors, 'lines-' ~ n ~ '-product_id') }}
+        </td>
+        <td>
+          <input name="quantity" inputmode="numeric" pattern="[0-9]*" value="{{ row.quantity }}"
+                 aria-label="Количество, строка {{ n }}" {{ invalid(errors, 'lines-' ~ n ~ '-quantity') }}>
+          {{ field_error(errors, 'lines-' ~ n ~ '-quantity') }}
+        </td>
+        <td><button type="button" class="link remove-line" title="Убрать строку">✕</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ field_error(errors, 'lines') }}
+  <p><button type="button" class="link" id="add-line">+ Добавить строку</button></p>
+
+  <div class="field">
+    <label for="comment">Комментарий <span class="hint">(необязательно)</span></label>
+    <textarea id="comment" name="comment" rows="2" maxlength="500">{{ comment }}</textarea>
+  </div>
+
+  <p class="actions">
+    <button type="submit" name="action" value="save">Сохранить черновик</button>
+    <button type="submit" name="action" value="post" class="button-primary">Сохранить и провести</button>
+    <a href="{{ url_for('main.document_view', doc_id=doc.id) if doc else url_for('main.documents') }}">Отмена</a>
+  </p>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Добавление и удаление строк документа. Без JavaScript форма тоже работает:
+// пустые строки уже есть, а после сохранения добавляется ещё одна.
+(function () {
+  var tbody = document.querySelector('#lines tbody');
+  if (!tbody) return;
+  function renumber() {
+    tbody.querySelectorAll('tr').forEach(function (tr, i) {
+      tr.querySelector('td').textContent = i + 1;
+    });
+  }
+  document.getElementById('add-line').addEventListener('click', function () {
+    var last = tbody.querySelector('tr:last-child');
+    var row = last.cloneNode(true);
+    row.querySelectorAll('select, input').forEach(function (el) {
+      el.value = '';
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    });
+    row.querySelectorAll('.field-error').forEach(function (el) { el.remove(); });
+    tbody.appendChild(row);
+    renumber();
+    row.querySelector('select').focus();
+  });
+  tbody.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('remove-line')) return;
+    var tr = e.target.closest('tr');
+    if (tbody.rows.length > 1) { tr.remove(); renumber(); }
+    else { tr.querySelectorAll('select, input').forEach(function (el) { el.value = ''; }); }
+  });
+})();
+</script>
+{% endblock %}
