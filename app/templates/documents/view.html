@@ -30,6 +30,10 @@
 
 <div class="actions">
   <a class="button" href="{{ url_for('main.document_print', doc_id=doc.id) }}" target="_blank">Печатная форма</a>
+  <form method="post" action="{{ url_for('main.document_copy', doc_id=doc.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Копировать</button>
+  </form>
   {% if doc.status == 'draft' %}
     <a class="button" href="{{ url_for('main.document_edit', doc_id=doc.id) }}">Изменить</a>
     <form method="post" action="{{ url_for('main.document_post', doc_id=doc.id) }}">
@@ -55,7 +59,7 @@
   <thead><tr><th>Когда</th><th>Действие</th></tr></thead>
   <tbody>
   {% for e in log %}
-    <tr><td>{{ e.changed_at|msk }}</td><td>{{ action_names.get(e.action, e.action) }}</td></tr>
+    <tr><td>{{ e.changed_at|msk }}</td><td>{{ action_names.get(e.action, e.action) }}{% if e.details and e.details.copied_from %} как копия {{ e.details.copied_from }}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

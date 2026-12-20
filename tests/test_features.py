@@ -197,3 +197,53 @@ def test_print_form_marks_draft_and_cancelled(client, db):
     services.cancel_document(db, draft)
     assert "ОТМЕНЁН" in client.get(f"/documents/{draft}/print").get_data(as_text=True)
     assert client.get("/documents/999/print").status_code == 404
+
+
+# --- 6. копирование документа -------------------------------------------------
+
+def test_copy_document(db):
+    a = add_product(db, "A-1", "Болт")
+    b = add_product(db, "B-2", "Гайка")
+    src = services.create_document(db, "in", [{"product_id": a, "quantity": 5},
+                                              {"product_id": b, "quantity": 2}],
+                                   comment="Поставка")
+    services.post_document(db, src)
+    db.execute("UPDATE documents SET doc_date = '2026-01-10' WHERE id = ?", (src,))
+    db.commit()
+    new_id, skipped = services.copy_document(db, src)
+    new = services.get_document(db, new_id)
+    assert skipped == [] and new_id != src
+    assert new["status"] == "draft" and new["doc_type"] == "in"
+    assert new["doc_date"] == services.today() and new["number"] == "П-0002"
+    assert new["comment"] == "Поставка"
+    assert [(l["sku"], l["quantity"]) for l in new["lines"]] == [("A-1", 5), ("B-2", 2)]
+    assert services.get_change_log(db, "document", new_id)[0]["details"]["copied_from"] == "П-0001"
+    assert services.get_balance(db, a) == 5          # копия-черновик остаток не меняет
+    assert services.get_document(db, src)["status"] == "posted"
+
+
+def test_copy_skips_inactive_products(db):
+    a = add_product(db, "A-1", "Болт")
+    b = add_product(db, "B-2", "Гайка")
+    src = doc(db, "in", (a, 1), (b, 1), post=False)
+    services.update_product(db, b, "B-2", "Гайка", False)
+    new_id, skipped = services.copy_document(db, src)
+    assert skipped == ["B-2"]
+    assert [l["sku"] for l in services.get_document(db, new_id)["lines"]] == ["A-1"]
+    services.update_product(db, a, "A-1", "Болт", False)
+    with pytest.raises(services.WarehouseError, match="все товары в нём неактивны"):
+        services.copy_document(db, src)
+
+
+def test_copy_cancelled_document_screen(client, db):
+    a = add_product(db, "A-1", "Болт")
+    src = doc(db, "out", (a, 1), post=False)
+    services.cancel_document(db, src)
+    html = client.get(f"/documents/{src}").get_data(as_text=True)
+    assert f"/documents/{src}/copy" in html
+    resp = client.post(f"/documents/{src}/copy")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/documents/2/edit")
+    html = client.get("/documents/2/edit").get_data(as_text=True)
+    assert "копия Р-0001" in html
+    assert "как копия Р-0001" in client.get("/documents/2").get_data(as_text=True)
+    assert client.post("/documents/999/copy").status_code == 404

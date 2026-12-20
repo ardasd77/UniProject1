@@ -227,6 +227,22 @@ def document_post(doc_id):
     return _post_and_redirect(doc_id)
 
 
+@bp.route("/documents/<int:doc_id>/copy", methods=["POST"])
+def document_copy(doc_id):
+    """Новый черновик текущей датой с теми же строками; открывается на правку."""
+    doc = _load_document(doc_id)
+    try:
+        new_id, skipped = services.copy_document(get_db(), doc_id)
+    except WarehouseError as e:
+        flash(e.message, "error")
+        return redirect(url_for("main.document_view", doc_id=doc_id))
+    message = f"Создан черновик — копия {doc['number']}. Проверьте строки и проведите."
+    if skipped:
+        message += " Неактивные товары не скопированы: " + ", ".join(skipped) + "."
+    flash(message, "ok")
+    return redirect(url_for("main.document_edit", doc_id=new_id))
+
+
 @bp.route("/documents/<int:doc_id>/cancel", methods=["POST"])
 def document_cancel(doc_id):
     _load_document(doc_id)
