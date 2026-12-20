@@ -37,6 +37,46 @@
 {% endif %}
 
 {% if card %}
+{% if chart %}
+<figure class="chart" id="balance-chart">
+  <figcaption>Остаток на конец дня, шт{% if chart.min_stock %} · серая линия — минимальный остаток {{ chart.min_stock }}{% endif %}</figcaption>
+  <div class="chart-box">
+  <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
+       aria-label="График остатка {{ product.sku }} с {{ card.date_from }} по {{ card.date_to }}: на начало {{ card.opening }}, на конец {{ card.closing }} шт. Подробности в таблице ниже.">
+    <g class="grid">
+      {% for t in chart.y_ticks %}
+      <line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}"/>
+      <text x="{{ chart.left - 6 }}" y="{{ t.y }}" text-anchor="end" dominant-baseline="middle">{{ t.value }}</text>
+      {% endfor %}
+      {% for d in chart.x_ticks %}
+      <text x="{{ d.cx }}" y="{{ chart.bottom + 18 }}" text-anchor="middle">{{ d.label }}</text>
+      {% endfor %}
+    </g>
+    {% if chart.min_y is not none %}
+    <line class="min-line" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ chart.min_y }}" y2="{{ chart.min_y }}"/>
+    {% endif %}
+    <line class="crosshair" x1="0" x2="0" y1="{{ chart.top }}" y2="{{ chart.bottom }}" style="display: none"/>
+    <path class="balance-line" d="{{ chart.path }}"/>
+    {% if not chart.dense %}
+    {% for d in chart.days if d.moved %}
+    <circle class="balance-dot" cx="{{ d.cx }}" cy="{{ d.y }}" r="4"/>
+    {% endfor %}
+    {% endif %}
+    <g class="hit">
+      {% for d in chart.days %}
+      <rect x="{{ d.x0 }}" y="{{ chart.top }}" width="{{ (d.x1 - d.x0)|round(1) }}" height="{{ chart.bottom - chart.top }}"
+            data-date="{{ d.date }}" data-balance="{{ d.balance }}" data-in="{{ d.qty_in }}" data-out="{{ d.qty_out }}" data-cx="{{ d.cx }}">
+        <title>{{ d.date }}: остаток {{ d.balance }}{% if d.qty_in %}, приход {{ d.qty_in }}{% endif %}{% if d.qty_out %}, расход {{ d.qty_out }}{% endif %}</title>
+      </rect>
+      {% endfor %}
+    </g>
+  </svg>
+  <div class="chart-tip" hidden></div>
+  </div>
+</figure>
+{% else %}
+<p class="hint">График строится за период до {{ max_chart_days }} дней. Уменьшите период, чтобы его увидеть.</p>
+{% endif %}
 <div class="table-wrap">
 <table>
   <thead><tr><th>Дата</th><th>Документ</th><th>Тип</th><th class="num">Приход, шт</th>
@@ -63,5 +103,38 @@
 </div>
 {% elif products and not f.product_id %}
 <p class="empty">Выберите товар и период, чтобы увидеть приходы, расходы и остаток.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if chart %}
+<script>
+// Подсказка при наведении на график: дата, остаток, приход и расход за день.
+(function () {
+  var fig = document.getElementById("balance-chart");
+  var svg = fig.querySelector("svg"), tip = fig.querySelector(".chart-tip");
+  var cross = svg.querySelector(".crosshair");
+  function show(rect) {
+    var d = rect.dataset, x = d.cx;
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.style.display = "";
+    var date = d.date.split("-").reverse().join(".");
+    var text = date + "\nОстаток: " + d.balance + " шт";
+    if (+d.in) text += "\nПриход: +" + d.in;
+    if (+d.out) text += "\nРасход: −" + d.out;
+    tip.textContent = text;
+    tip.hidden = false;
+    var box = svg.getBoundingClientRect(), scale = box.width / svg.viewBox.baseVal.width;
+    var left = x * scale + 12;
+    if (left + tip.offsetWidth > box.width) left = x * scale - tip.offsetWidth - 12;
+    tip.style.left = left + "px";
+  }
+  function hide() { tip.hidden = true; cross.style.display = "none"; }
+  svg.querySelectorAll(".hit rect").forEach(function (rect) {
+    rect.querySelector("title").remove();   // вместо системной подсказки — своя
+    rect.addEventListener("mouseenter", function () { show(rect); });
+  });
+  svg.addEventListener("mouseleave", hide);
+})();
+</script>
 {% endif %}
 {% endblock %}

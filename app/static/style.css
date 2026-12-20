@@ -81,3 +81,17 @@ dl.meta dd { margin: 0; }
 .summary-list { margin: 0; padding-left: 1.2rem; }
 tr.low td { background: #fff8e6; }
 .low-mark { display: inline-block; font-size: .75rem; font-weight: 600; padding: 0 .4rem; border-radius: 999px; background: #ffe2a8; color: #6b4a00; }
+
+/* график остатка на экране «Движения товара» */
+.chart { margin: 0 0 1.5rem; max-width: 760px; }
+.chart figcaption { font-size: .9rem; color: var(--muted); margin-bottom: .25rem; }
+.chart-box { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart .grid line { stroke: #e6e9ec; stroke-width: 1; }
+.chart .grid text { fill: var(--muted); font-size: 12px; }
+.chart .min-line { stroke: #8a939b; stroke-width: 1.5; }
+.chart .crosshair { stroke: #9aa5ae; stroke-width: 1; }
+.chart .balance-line { fill: none; stroke: #257de0; stroke-width: 2; stroke-linejoin: round; }
+.chart .balance-dot { fill: #257de0; stroke: #fff; stroke-width: 2; }
+.chart .hit rect { fill: transparent; }
+.chart-tip { position: absolute; top: .5rem; white-space: pre-line; pointer-events: none; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: .35rem .55rem; font-size: .85rem; box-shadow: 0 2px 6px rgba(0,0,0,.12); }

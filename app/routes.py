@@ -11,7 +11,7 @@ from datetime import date
 from flask import (Blueprint, Response, abort, flash, redirect, render_template,
                    request, url_for)
 
-from . import services
+from . import chart as balance_chart, services
 from .db import get_db
 from .services import DOC_TYPES, STATUSES, STOCK_ACTIVE, STOCK_BALANCE, WarehouseError
 
@@ -313,5 +313,7 @@ def movements():
                                               f["date_to"])
             except WarehouseError as e:
                 errors[e.field or "form"] = e.message
+    chart = balance_chart.build_balance_chart(card, product["min_stock"]) if card else None
     return render_template("movements.html", f=f, products=products, card=card,
-                           product=product, errors=errors), (400 if errors else 200)
+                           product=product, chart=chart, max_chart_days=balance_chart.MAX_DAYS,
+                           errors=errors), (400 if errors else 200)

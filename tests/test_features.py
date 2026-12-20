@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from app import services
+from app import chart, services
 from app.db import connect, upgrade_db
 
 
@@ -133,3 +133,44 @@ def test_old_database_gets_min_stock_column(tmp_path):
     upgrade_db(conn)  # повторный запуск ничего не ломает
     assert conn.execute("SELECT min_stock FROM products").fetchone()[0] == 0
     conn.close()
+
+
+# --- 3. график движений -------------------------------------------------------
+
+
+def make_card(opening, rows, date_from="2026-01-01", date_to="2026-01-05"):
+    return {"date_from": date_from, "date_to": date_to, "opening": opening,
+            "rows": [{"doc_date": d, "qty_in": i, "qty_out": o} for d, i, o in rows]}
+
+
+def test_daily_balances():
+    card = make_card(5, [("2026-01-02", 10, 0), ("2026-01-02", 0, 3),
+                         ("2026-01-04", 0, 12)])
+    days = chart.daily_balances(card)
+    assert [d["date"] for d in days][0] == "2026-01-01" and len(days) == 5
+    assert [d["balance"] for d in days] == [5, 12, 12, 0, 0]
+    assert (days[1]["qty_in"], days[1]["qty_out"]) == (10, 3)
+
+
+def test_chart_geometry_and_threshold():
+    card = make_card(0, [("2026-01-03", 40, 0)])
+    c = chart.build_balance_chart(card, min_stock=50)
+    assert c["y_ticks"][0]["value"] == 0 and c["y_ticks"][-1]["value"] >= 50
+    assert c["min_y"] is not None and c["top"] <= c["min_y"] <= c["bottom"]
+    assert c["path"].startswith("M") and c["path"].count("H") == 5
+    assert [d["moved"] for d in c["days"]] == [False, False, True, False, False]
+
+
+def test_chart_skipped_for_long_period():
+    card = make_card(0, [], "2024-01-01", "2026-01-01")
+    assert chart.build_balance_chart(card) is None
+
+
+def test_movements_page_has_chart(client, db):
+    a = add_product(db, "A-1", "Болт")
+    doc(db, "in", (a, 7))
+    html = client.get(f"/movements?product_id={a}").get_data(as_text=True)
+    assert 'id="balance-chart"' in html and "<svg" in html
+    assert 'data-balance="7"' in html
+    html = client.get(f"/movements?product_id={a}&date_from=2020-01-01").get_data(as_text=True)
+    assert "График строится за период до 366 дней" in html
