@@ -187,8 +187,11 @@ def _check_shortage(conn, doc_id, prefix):
 
 # --- документы ----------------------------------------------------------------
 
-def create_document(conn, doc_type, lines, comment=None, number=None):
-    """Создаёт черновик документа текущей датой. Возвращает id."""
+def create_document(conn, doc_type, lines, comment=None, number=None, copied_from=None):
+    """Создаёт черновик документа текущей датой. Возвращает id.
+
+    copied_from — номер документа-образца, пишется в журнал (см. copy_document).
+    """
     if doc_type not in DOC_TYPES:
         raise WarehouseError("Тип документа: приход или расход", field="doc_type")
     comment = (comment or "").strip() or None
@@ -208,11 +211,34 @@ def create_document(conn, doc_type, lines, comment=None, number=None):
             "INSERT INTO document_lines (document_id, product_id, quantity) VALUES (?, ?, ?)",
             [(doc_id, pid, qty) for pid, qty in parsed],
         )
-        log_change(conn, "document", doc_id, "create", {
+        details = {
             "number": number, "doc_type": doc_type, "comment": comment,
             "lines": [{"product_id": pid, "quantity": qty} for pid, qty in parsed],
-        })
+        }
+        if copied_from:
+            details["copied_from"] = copied_from
+        log_change(conn, "document", doc_id, "create", details)
     return doc_id
+
+
+def copy_document(conn, doc_id):
+    """Создаёт новый черновик того же типа текущей датой с теми же строками
+    и комментарием. Образец может быть в любом статусе и не меняется.
+
+    Неактивные товары в копию не попадают: их нельзя выбрать в новом
+    документе. Возвращает (id нового документа, [артикулы пропущенных]).
+    """
+    source = get_document(conn, doc_id)
+    active = {r["id"] for r in conn.execute("SELECT id FROM products WHERE is_active = 1")}
+    lines = [{"product_id": l["product_id"], "quantity": l["quantity"]}
+             for l in source["lines"] if l["product_id"] in active]
+    skipped = [l["sku"] for l in source["lines"] if l["product_id"] not in active]
+    if not lines:
+        raise WarehouseError(f"Нельзя скопировать {source['number']}: "
+                             "все товары в нём неактивны")
+    new_id = create_document(conn, source["doc_type"], lines, source["comment"],
+                             copied_from=source["number"])
+    return new_id, skipped
 
 
 def update_document(conn, doc_id, lines=None, comment=None):
