@@ -1,26 +1,82 @@
 {% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
 {% block content %}
 <h1>Учёт складских запасов</h1>
+
 <div class="cards">
   <a class="card" href="{{ url_for('main.products') }}">
-    <strong>Товары</strong><span>{{ counts.products }} в справочнике</span>
+    <strong>{{ summary.products }}</strong>
+    <span>товаров в справочнике, активных {{ summary.active_products }}</span>
   </a>
   <a class="card" href="{{ url_for('main.documents', status='draft') }}">
-    <strong>Документы</strong><span>черновиков: {{ counts.drafts }}</span>
+    <strong>{{ summary.drafts|length }}</strong>
+    <span>черновиков ждут проведения</span>
   </a>
   <a class="card" href="{{ url_for('main.stock', active='active', balance='zero') }}">
-    <strong>Остатки</strong><span>активных с нулевым остатком: {{ counts.zero }}</span>
-  </a>
-  <a class="card" href="{{ url_for('main.movements') }}">
-    <strong>Движения товара</strong><span>карточка за период</span>
+    <strong>{{ summary.out_of_stock|length }}</strong>
+    <span>активных товаров закончилось</span>
   </a>
 </div>
+
 <p class="actions">
   <a class="button" href="{{ url_for('main.document_new', type='in') }}">+ Приход</a>
   <a class="button" href="{{ url_for('main.document_new', type='out') }}">+ Расход</a>
+  <a href="{{ url_for('main.movements') }}">Движения товара за период</a>
 </p>
-{% if not counts.products %}
+
+{% if not summary.products %}
 <p class="empty">Справочник пуст. Добавьте первый товар или загрузите учебные данные командой
   <code>flask --app app load-demo</code>.</p>
+{% else %}
+
+<section>
+  <h2>Ждут проведения</h2>
+  {% if summary.drafts %}
+  <ul class="summary-list">
+    {% for d in summary.drafts %}
+    <li><a href="{{ url_for('main.document_view', doc_id=d.id) }}">{{ DOC_TYPES[d.doc_type] }} {{ d.number }}</a>
+      — создан {{ d.created_at|msk }}, {{ d.total_quantity }} шт</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Все документы проведены или отменены.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Закончились</h2>
+  {% if summary.out_of_stock %}
+  <ul class="summary-list">
+    {% for p in summary.out_of_stock %}
+    <li><a href="{{ url_for('main.movements', product_id=p.product_id) }}">{{ p.sku }}</a> — {{ p.name }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Нет активных товаров с нулевым остатком.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Последние документы</h2>
+  {% if summary.recent_documents %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Номер</th><th>Тип</th><th>Дата</th><th>Статус</th><th class="num">Количество, шт</th></tr></thead>
+    <tbody>
+    {% for d in summary.recent_documents %}
+      <tr>
+        <td><a href="{{ url_for('main.document_view', doc_id=d.id) }}">{{ d.number }}</a></td>
+        <td>{{ DOC_TYPES[d.doc_type] }}</td><td>{{ d.doc_date }}</td>
+        <td>{{ status_badge(d.status) }}</td><td class="num">{{ d.total_quantity }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><a href="{{ url_for('main.documents') }}">Все документы →</a></p>
+  {% else %}
+  <p class="empty">Документов пока нет.</p>
+  {% endif %}
+</section>
 {% endif %}
 {% endblock %}

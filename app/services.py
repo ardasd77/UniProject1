@@ -435,6 +435,38 @@ def get_change_log(conn, entity=None, entity_id=None, limit=200):
     return result
 
 
+# --- сводка на главной ---------------------------------------------------------
+
+def get_summary(conn, recent=5):
+    """Данные для главной страницы.
+
+    products / active_products — товаров всего и активных;
+    drafts — черновики, ждущие проведения (сначала старые);
+    out_of_stock — активные товары с нулевым остатком;
+    recent_documents — последние созданные документы.
+    """
+    products = conn.execute(
+        "SELECT COUNT(*) AS total, COALESCE(SUM(is_active), 0) AS active FROM products"
+    ).fetchone()
+    drafts = [dict(r) for r in conn.execute(
+        "SELECT d.id, d.number, d.doc_type, d.doc_date, d.created_at, "
+        "(SELECT COALESCE(SUM(quantity), 0) FROM document_lines "
+        " WHERE document_id = d.id) AS total_quantity "
+        "FROM documents d WHERE d.status = 'draft' ORDER BY d.created_at, d.id")]
+    out_of_stock = [dict(r) for r in conn.execute(
+        "SELECT p.id AS product_id, p.sku, p.name FROM products p "
+        "JOIN stock_balances s ON s.product_id = p.id "
+        "WHERE p.is_active = 1 AND s.quantity = 0 ORDER BY p.sku")]
+    recent_documents = [dict(r) for r in conn.execute(
+        "SELECT d.id, d.number, d.doc_type, d.doc_date, d.status, "
+        "(SELECT COALESCE(SUM(quantity), 0) FROM document_lines "
+        " WHERE document_id = d.id) AS total_quantity "
+        "FROM documents d ORDER BY d.created_at DESC, d.id DESC LIMIT ?", (recent,))]
+    return {"products": products["total"], "active_products": products["active"],
+            "drafts": drafts, "out_of_stock": out_of_stock,
+            "recent_documents": recent_documents}
+
+
 # --- товары -------------------------------------------------------------------
 
 SKU_MAX, NAME_MAX = 32, 200

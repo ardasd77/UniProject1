@@ -22,16 +22,7 @@ DOC_FORM_ROWS = 3        # сколько пустых строк показат
 
 @bp.route("/")
 def index():
-    db = get_db()
-    counts = {
-        "products": db.execute("SELECT COUNT(*) FROM products").fetchone()[0],
-        "drafts": db.execute(
-            "SELECT COUNT(*) FROM documents WHERE status = 'draft'").fetchone()[0],
-        "zero": db.execute(
-            "SELECT COUNT(*) FROM stock_balances s JOIN products p ON p.id = s.product_id "
-            "WHERE p.is_active = 1 AND s.quantity = 0").fetchone()[0],
-    }
-    return render_template("index.html", counts=counts)
+    return render_template("index.html", summary=services.get_summary(get_db()))
 
 
 # --- товары -------------------------------------------------------------------

@@ -77,3 +77,5 @@ dl.meta dd { margin: 0; }
 .card { display: flex; flex-direction: column; gap: .3rem; padding: 1rem; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; color: inherit; }
 .card:hover { border-color: var(--accent); }
 .card span { color: var(--muted); font-size: .9rem; }
+.card strong { font-size: 1.6rem; }
+.summary-list { margin: 0; padding-left: 1.2rem; }
