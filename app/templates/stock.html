@@ -3,6 +3,7 @@
 {% block content %}
 <div class="page-head">
   <h1>Остатки</h1>
+  <img class="page-head-img" src="{{ url_for('static', filename='img/aisle.webp') }}" alt="" width="1400" height="900">
   <a class="button" href="{{ url_for('main.stock_csv', **f) }}" download>Скачать CSV</a>
 </div>
 <p class="hint">Остаток = приходы − расходы по проведённым документам. Черновики и отменённые документы не учитываются.

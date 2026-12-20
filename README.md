@@ -51,7 +51,8 @@ app/
   chart.py        расчёт графика остатка по дням (SVG рисует шаблон)
   demo.py         команда flask load-demo
   templates/      Jinja2-шаблоны
-  static/         CSS (print.css — печатная форма)
+  static/         CSS (print.css — печатная форма), fonts/ — шрифт Onest, img/ — иллюстрации
+tools/render/     генератор 3D-иллюстраций склада (см. app/static/img/SOURCES.md)
 tests/            pytest: схема, страницы, документы, сценарии приёмки, доп. функции
 run.py            локальный запуск на 127.0.0.1
 start.bat         запуск на Windows двойным щелчком

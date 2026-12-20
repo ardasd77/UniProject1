@@ -10,3 +10,8 @@
 {% macro status_badge(status) -%}
   <span class="badge badge-{{ status }}">{{ STATUSES[status] }}</span>
 {%- endmacro %}
+
+{# Декоративная «звёздочка» перед заголовком раздела, как в референсе #}
+{% macro mark() -%}
+  <svg class="mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M10.6 1h2.8v8.2l5.8-5.8 2 2-5.8 5.8H23v2.8h-7.6l5.8 5.8-2 2-5.8-5.8V23h-2.8v-7.6l-5.8 5.8-2-2 5.8-5.8H1v-2.8h7.6L2.8 5.4l2-2 5.8 5.8z"/></svg>
+{%- endmacro %}
