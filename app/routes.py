@@ -46,12 +46,13 @@ def _product_form_data():
         "sku": request.form.get("sku", ""),
         "name": request.form.get("name", ""),
         "is_active": request.form.get("is_active") == "1",
+        "min_stock": request.form.get("min_stock", ""),
     }
 
 
 @bp.route("/products/new", methods=["GET", "POST"])
 def product_new():
-    form, errors = {"sku": "", "name": "", "is_active": True}, {}
+    form, errors = {"sku": "", "name": "", "is_active": True, "min_stock": 0}, {}
     if request.method == "POST":
         form = _product_form_data()
         try:
@@ -276,10 +277,11 @@ def stock_csv():
     f = _stock_filters()
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
-    writer.writerow(["Артикул", "Название", "Ед.", "Активен", "Остаток"])
+    writer.writerow(["Артикул", "Название", "Ед.", "Активен", "Остаток", "Минимум"])
     for r in _stock_rows(f):
         writer.writerow([csv_safe(r["sku"]), csv_safe(r["name"]), r["unit"],
-                         "да" if r["is_active"] else "нет", r["quantity"]])
+                         "да" if r["is_active"] else "нет", r["quantity"],
+                         r["min_stock"] or ""])
     filename = f"stock_{services.today()}.csv"
     return Response("\ufeff" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})

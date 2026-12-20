@@ -33,6 +33,14 @@ def create_app(test_config=None):
     from .routes import bp
     app.register_blueprint(bp)
 
+    # БД, созданная до появления новых колонок, обновляется при запуске
+    if os.path.exists(app.config["DATABASE"]):
+        conn = db.connect(app.config["DATABASE"])
+        try:
+            db.upgrade_db(conn)
+        finally:
+            conn.close()
+
     register_template_helpers(app)
     register_error_pages(app)
 

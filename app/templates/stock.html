@@ -6,7 +6,7 @@
   <a class="button" href="{{ url_for('main.stock_csv', **f) }}" download>Скачать CSV</a>
 </div>
 <p class="hint">Остаток = приходы − расходы по проведённым документам. Черновики и отменённые документы не учитываются.
-  CSV выгружается с теми же фильтрами, что на экране.</p>
+  CSV выгружается с теми же фильтрами, что на экране. Пометка «мало» — остаток ниже минимального, заданного в карточке товара.</p>
 
 <form class="filters" method="get" role="search">
   <label>Поиск
@@ -33,18 +33,19 @@
 {% if rows %}
 <div class="table-wrap">
 <table>
-  <thead><tr><th>Артикул</th><th>Название</th><th>Ед.</th><th>Активен</th><th class="num">Остаток, шт</th><th></th></tr></thead>
+  <thead><tr><th>Артикул</th><th>Название</th><th>Ед.</th><th>Активен</th><th class="num">Остаток, шт</th><th class="num">Минимум, шт</th><th></th></tr></thead>
   <tbody>
   {% for r in rows %}
-    <tr {% if not r.is_active %}class="muted"{% endif %}>
+    <tr class="{% if not r.is_active %}muted{% elif r.low %}low{% endif %}">
       <td>{{ r.sku }}</td><td>{{ r.name }}</td><td>{{ r.unit }}</td>
       <td>{{ 'да' if r.is_active else 'нет' }}</td>
-      <td class="num {% if r.quantity == 0 %}zero{% endif %}">{{ r.quantity }}</td>
+      <td class="num {% if r.quantity == 0 %}zero{% endif %}">{{ r.quantity }}{% if r.low and r.is_active %} <span class="low-mark">мало</span>{% endif %}</td>
+      <td class="num">{{ r.min_stock or '—' }}</td>
       <td><a href="{{ url_for('main.movements', product_id=r.product_id) }}">Движения</a></td>
     </tr>
   {% endfor %}
   </tbody>
-  <tfoot><tr><td colspan="4">Итого позиций: {{ rows|length }}</td><td class="num">{{ total }}</td><td></td></tr></tfoot>
+  <tfoot><tr><td colspan="4">Итого позиций: {{ rows|length }}</td><td class="num">{{ total }}</td><td></td><td></td></tr></tfoot>
 </table>
 </div>
 {% elif filtered %}

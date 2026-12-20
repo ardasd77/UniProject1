@@ -174,9 +174,9 @@ def test_stock_filters(client, stocked):
 
 def test_csv_matches_filters(client, stocked):
     rows = read_csv(client.get("/stock.csv?balance=positive&q=м8"))
-    assert rows[0] == ["Артикул", "Название", "Ед.", "Активен", "Остаток"]
-    assert rows[1:] == [["A-1", "Болт М8", "шт", "да", "10"],
-                        ["B-2", "Гайка М8", "шт", "да", "4"]]
+    assert rows[0] == ["Артикул", "Название", "Ед.", "Активен", "Остаток", "Минимум"]
+    assert rows[1:] == [["A-1", "Болт М8", "шт", "да", "10", ""],
+                        ["B-2", "Гайка М8", "шт", "да", "4", ""]]
 
 
 def test_csv_inactive_filter(client, db, stocked):

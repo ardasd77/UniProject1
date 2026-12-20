@@ -34,9 +34,28 @@ def close_db(exc=None):
         conn.close()
 
 
+# Колонки, добавленные после первой версии схемы. CREATE TABLE IF NOT EXISTS
+# не меняет уже созданную таблицу, поэтому в старую БД их добавляет upgrade_db.
+ADDED_COLUMNS = [
+    ("products", "min_stock",
+     "INTEGER NOT NULL DEFAULT 0 CHECK (min_stock >= 0)"),
+]
+
+
+def upgrade_db(conn):
+    """Добавляет в существующую БД недостающие колонки. Данные не меняет."""
+    for table, column, definition in ADDED_COLUMNS:
+        columns = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if columns and column not in columns:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    conn.commit()
+
+
 def init_db():
-    """Создаёт таблицы, если их нет. Существующие данные не трогает."""
-    get_db().executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    """Создаёт таблицы, если их нет, и обновляет старую схему. Данные не трогает."""
+    conn = get_db()
+    conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    upgrade_db(conn)
 
 
 @click.command("init-db")

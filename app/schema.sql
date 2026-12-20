@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS products (
     name        TEXT    NOT NULL CHECK (length(trim(name)) > 0),
     unit        TEXT    NOT NULL DEFAULT 'шт' CHECK (unit = 'шт'),
     is_active   INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    min_stock   INTEGER NOT NULL DEFAULT 0 CHECK (min_stock >= 0),           -- порог «мало», 0 = не следить
     created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))
 ) STRICT;
 

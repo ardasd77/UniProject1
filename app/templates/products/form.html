@@ -18,6 +18,15 @@
     {{ field_error(errors, 'name') }}
   </div>
   <div class="field">
+    <label for="min_stock">Минимальный остаток, шт</label>
+    <input id="min_stock" name="min_stock" type="number" min="0" step="1" inputmode="numeric"
+           value="{{ form.min_stock if form.min_stock not in (None, 0, '0') else '' }}"
+           aria-describedby="min_stock-hint{% if errors.get('min_stock') %} min_stock-error{% endif %}"
+           {% if errors.get('min_stock') %}aria-invalid="true"{% endif %}>
+    <p class="hint" id="min_stock-hint">Если остаток станет меньше, товар подсветится в «Остатках» как заканчивающийся. Пусто или 0 — не следить.</p>
+    {{ field_error(errors, 'min_stock') }}
+  </div>
+  <div class="field">
     <span class="label">Единица измерения</span>
     <span>шт (штуки) — единственная по ТЗ</span>
   </div>
