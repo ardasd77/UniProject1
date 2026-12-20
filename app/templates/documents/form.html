@@ -44,7 +44,7 @@
                  aria-label="Количество, строка {{ n }}" {{ invalid(errors, 'lines-' ~ n ~ '-quantity') }}>
           {{ field_error(errors, 'lines-' ~ n ~ '-quantity') }}
         </td>
-        <td><button type="button" class="link remove-line" title="Убрать строку">✕</button></td>
+        <td><button type="button" class="link remove-line" title="Убрать строку" aria-label="Убрать строку">✕</button></td>
       </tr>
     {% endfor %}
     </tbody>

@@ -1,79 +1,118 @@
 {% extends "base.html" %}
-{% from "_macros.html" import status_badge %}
+{% from "_macros.html" import status_badge, mark %}
+{% block body_class %}page-home{% endblock %}
 {% block content %}
-<h1>Учёт складских запасов</h1>
+<section class="hero" aria-labelledby="hero-title">
+  <h1 id="hero-title" class="hero-title"><span>Учёт</span> <span>запасов</span></h1>
+  <img class="hero-rack" src="{{ url_for('static', filename='img/hero-rack.webp') }}" alt=""
+       width="671" height="1344" fetchpriority="high">
+  <ul class="hero-tags" aria-label="Быстрые действия">
+    <li><a href="{{ url_for('main.document_new', type='in') }}">Приход</a></li>
+    <li><a href="{{ url_for('main.document_new', type='out') }}">Расход</a></li>
+    <li><a href="{{ url_for('main.stock') }}">Остатки</a></li>
+    <li><a href="{{ url_for('main.movements') }}">Движения</a></li>
+  </ul>
+  <a class="hero-badge" href="{{ url_for('main.document_new', type='in') }}">
+    <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <defs><path id="badge-circle" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs>
+      <text><textPath href="#badge-circle">Новый приход · Новый приход ·</textPath></text>
+    </svg>
+    <span class="hero-badge-plus" aria-hidden="true">+</span>
+    <span class="visually-hidden">Новый приход</span>
+  </a>
+  <p class="hero-lead">Остаток каждого товара считается по&nbsp;проведённым приходам и&nbsp;расходам.
+    Черновики и&nbsp;отменённые документы на&nbsp;остаток не&nbsp;влияют.</p>
+</section>
 
-<div class="cards">
-  <a class="card" href="{{ url_for('main.products') }}">
-    <strong>{{ summary.products }}</strong>
-    <span>товаров в справочнике, активных {{ summary.active_products }}</span>
-  </a>
-  <a class="card" href="{{ url_for('main.documents', status='draft') }}">
-    <strong>{{ summary.drafts|length }}</strong>
-    <span>черновиков ждут проведения</span>
-  </a>
-  <a class="card" href="{{ url_for('main.stock', active='active', balance='zero') }}">
-    <strong>{{ summary.out_of_stock|length }}</strong>
-    <span>активных товаров закончилось</span>
-  </a>
-  <a class="card" href="{{ url_for('main.stock', active='active', balance='low') }}">
-    <strong>{{ summary.low_stock|length }}</strong>
-    <span>заканчиваются (остаток ниже минимума)</span>
-  </a>
-</div>
-
-<p class="actions">
-  <a class="button" href="{{ url_for('main.document_new', type='in') }}">+ Приход</a>
-  <a class="button" href="{{ url_for('main.document_new', type='out') }}">+ Расход</a>
-  <a href="{{ url_for('main.movements') }}">Движения товара за период</a>
-</p>
+<section class="band-dark" aria-labelledby="summary-title">
+  <h2 id="summary-title" class="section-title">{{ mark() }} Склад сегодня —<br>сводка по&nbsp;справочнику и&nbsp;документам</h2>
+  <div class="band-grid">
+    <img class="band-photo" src="{{ url_for('static', filename='img/aisle.webp') }}" alt=""
+         width="1400" height="900" loading="lazy">
+    <div class="stats">
+      <a class="stat" href="{{ url_for('main.products') }}">
+        <strong>{{ summary.products }}</strong>
+        <span>товаров в справочнике, активных {{ summary.active_products }}</span>
+      </a>
+      <a class="stat" href="{{ url_for('main.documents', status='draft') }}">
+        <strong>{{ summary.drafts|length }}</strong>
+        <span>черновиков ждут проведения</span>
+      </a>
+      <a class="stat" href="{{ url_for('main.stock', active='active', balance='zero') }}">
+        <strong>{{ summary.out_of_stock|length }}</strong>
+        <span>активных товаров закончилось</span>
+      </a>
+      <a class="stat" href="{{ url_for('main.stock', active='active', balance='low') }}">
+        <strong>{{ summary.low_stock|length }}</strong>
+        <span>заканчиваются (остаток ниже минимума)</span>
+      </a>
+    </div>
+  </div>
+  <p class="band-foot">Приход / Расход / Остатки /</p>
+</section>
 
 {% if not summary.products %}
+<section class="home-section">
 <p class="empty">Справочник пуст. Добавьте первый товар или загрузите учебные данные командой
   <code>flask --app app load-demo</code>.</p>
+</section>
 {% else %}
 
-<section>
-  <h2>Ждут проведения</h2>
-  {% if summary.drafts %}
-  <ul class="summary-list">
-    {% for d in summary.drafts %}
-    <li><a href="{{ url_for('main.document_view', doc_id=d.id) }}">{{ DOC_TYPES[d.doc_type] }} {{ d.number }}</a>
-      — создан {{ d.created_at|msk }}, {{ d.total_quantity }} шт</li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="empty">Все документы проведены или отменены.</p>
-  {% endif %}
+<section class="home-section" aria-labelledby="attention-title">
+  <h2 id="attention-title" class="section-title">{{ mark() }} Требует внимания</h2>
+  <div class="attention">
+    <section>
+      <h3>Ждут проведения</h3>
+      {% if summary.drafts %}
+      <ul class="summary-list">
+        {% for d in summary.drafts %}
+        <li><a href="{{ url_for('main.document_view', doc_id=d.id) }}">{{ DOC_TYPES[d.doc_type] }} {{ d.number }}</a>
+          <span>создан {{ d.created_at|msk }}, {{ d.total_quantity }} шт</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">Все документы проведены или отменены.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h3>Закончились</h3>
+      {% if summary.out_of_stock %}
+      <ul class="summary-list">
+        {% for p in summary.out_of_stock %}
+        <li><a href="{{ url_for('main.movements', product_id=p.product_id) }}">{{ p.sku }}</a> <span>{{ p.name }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">Нет активных товаров с нулевым остатком.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h3>Заканчиваются</h3>
+      {% if summary.low_stock %}
+      <ul class="summary-list">
+        {% for p in summary.low_stock %}
+        <li><a href="{{ url_for('main.movements', product_id=p.product_id) }}">{{ p.sku }}</a> <span>{{ p.name }}:
+          осталось {{ p.quantity }} при минимуме {{ p.min_stock }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">Остатки всех товаров не ниже минимума.</p>
+      {% endif %}
+    </section>
+  </div>
 </section>
 
-<section>
-  <h2>Закончились</h2>
-  {% if summary.out_of_stock %}
-  <ul class="summary-list">
-    {% for p in summary.out_of_stock %}
-    <li><a href="{{ url_for('main.movements', product_id=p.product_id) }}">{{ p.sku }}</a> — {{ p.name }}</li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="empty">Нет активных товаров с нулевым остатком.</p>
-  {% endif %}
-</section>
-
-{% if summary.low_stock %}
-<section>
-  <h2>Заканчиваются</h2>
-  <ul class="summary-list">
-    {% for p in summary.low_stock %}
-    <li><a href="{{ url_for('main.movements', product_id=p.product_id) }}">{{ p.sku }}</a> — {{ p.name }}:
-      осталось {{ p.quantity }} при минимуме {{ p.min_stock }}</li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
-
-<section>
-  <h2>Последние документы</h2>
+<section class="home-section recent" aria-labelledby="recent-title">
+  <div class="recent-head">
+    <h2 id="recent-title" class="section-title">{{ mark() }} Последние документы</h2>
+    <figure class="recent-photo">
+      <img src="{{ url_for('static', filename='img/boxes.webp') }}" alt="" width="1000" height="1200" loading="lazy">
+    </figure>
+    <p class="recent-count"><strong>{{ summary.recent_documents|length }}</strong>
+      <span>последних документов<br>по дате создания</span></p>
+  </div>
   {% if summary.recent_documents %}
   <div class="table-wrap">
   <table>
@@ -89,7 +128,7 @@
     </tbody>
   </table>
   </div>
-  <p><a href="{{ url_for('main.documents') }}">Все документы →</a></p>
+  <p><a class="more-link" href="{{ url_for('main.documents') }}">Все документы</a></p>
   {% else %}
   <p class="empty">Документов пока нет.</p>
   {% endif %}
