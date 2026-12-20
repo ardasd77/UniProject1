@@ -1,0 +1,2 @@
+# start.bat хранится с окончаниями строк Windows (CRLF), иначе cmd его не прочитает
+*.bat -text

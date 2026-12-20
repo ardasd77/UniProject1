@@ -247,3 +247,12 @@ def test_copy_cancelled_document_screen(client, db):
     assert "копия Р-0001" in html
     assert "как копия Р-0001" in client.get("/documents/2").get_data(as_text=True)
     assert client.post("/documents/999/copy").status_code == 404
+
+
+# --- запуск на Windows --------------------------------------------------------
+
+def test_start_bat_has_windows_line_endings():
+    from pathlib import Path
+    data = (Path(__file__).parent.parent / "start.bat").read_bytes()
+    assert data.count(b"\n") == data.count(b"\r\n") > 0   # cmd.exe ломается на LF
+    assert b"run.py --open" in data
