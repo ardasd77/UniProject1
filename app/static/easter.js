@@ -62,7 +62,7 @@
         '<div class="egg-card">' +
           '<p class="egg-kicker">Секретная поставка</p>' +
           '<h2 id="egg-title">Спасибо за проверку!</h2>' +
-          '<p class="egg-text">Эта коробка не числится ни в одном документе, остатки не изменились.</p>' +
+          '<p class="egg-text">Спасибо за крутое задание! Зачтено?))</p>' +
           '<button type="button" class="button-primary egg-close">Закрыть</button>' +
         '</div>' +
       '</div>';
