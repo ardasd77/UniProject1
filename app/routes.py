@@ -177,6 +177,18 @@ def document_view(doc_id):
     return render_template("documents/view.html", doc=doc, log=log)
 
 
+PRINT_TITLES = {"in": "Приходная накладная", "out": "Расходная накладная"}
+
+
+@bp.route("/documents/<int:doc_id>/print")
+def document_print(doc_id):
+    """Печатная форма: отдельная страница без меню, её печатают или сохраняют в PDF."""
+    doc = _load_document(doc_id)
+    doc_date = date.fromisoformat(doc["doc_date"]).strftime("%d.%m.%Y")
+    return render_template("documents/print.html", doc=doc, title=PRINT_TITLES[doc["doc_type"]],
+                           doc_date=doc_date, printed_at=services.now_utc())
+
+
 @bp.route("/documents/<int:doc_id>/edit", methods=["GET", "POST"])
 def document_edit(doc_id):
     doc = _load_document(doc_id)
